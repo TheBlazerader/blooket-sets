@@ -9,6 +9,10 @@ superpass
     "file": "games/html-loader-drive.html"
   },
   {
+    "name": "Brawl Stars",
+    "file": "games/brawl-3d/index.html"
+  },
+  {
     "name": "Retrobowl",
     "file": "games/retrobowl.html"
   },

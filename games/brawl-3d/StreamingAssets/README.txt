@@ -1,0 +1,1 @@
+The supplied game download did not include any StreamingAssets files. This folder is retained because the Unity launcher references it. If the game later reports a missing streaming asset, that specific file will need to be obtained from the original game build.
