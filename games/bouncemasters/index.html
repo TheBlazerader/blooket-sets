@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8"/>
+<title>Bouncemasters</title>
+<meta name="mobile-web-app-capable" content="yes"/>
+<meta name="apple-touch-fullscreen" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="viewport" content="width=device-width, minimum-scale=1.0, maximum-scale=1.0, initial-scale=1.0, user-scalable=no, minimal-ui"/>
+<style>html, body {
+	padding: 0;
+	margin: 0;
+	background: #000000;
+	overflow: hidden;
+}</style>
+<script>
+if (!window.ytgame) {
+  window.ytgame = {
+    SDK_VERSION: "standalone",
+    IN_PLAYABLES_ENV: false,
+    SdkError: function (t) { this.errorType = t; this.message = ""; },
+    SdkErrorType: { UNDEFINED: 0, GAMEAPI_UNDEFINED: 1 },
+    game: {
+      firstFrameReady: function () {},
+      gameReady: function () {},
+      loadData: function () { return Promise.resolve(localStorage.getItem("bouncemasters-save") || ""); },
+      saveData: function (data) { localStorage.setItem("bouncemasters-save", data); return Promise.resolve(); }
+    },
+    engagement: { sendScore: function () { return Promise.resolve(); } },
+    ads: {
+      requestAd: function () { return Promise.resolve(3); },
+      requestInterstitialAd: function () { return Promise.resolve(); },
+      AdResult: { UNKNOWN: 0, SHOWED: 1, REJECTED: 3, DISMISSED: 2 }
+    },
+    health: { logError: function () {}, logWarning: function () {} },
+    system: {
+      getLanguage: function () { return Promise.resolve("en"); },
+      isAudioEnabled: function () { return true; },
+      onAudioEnabledChange: function () { return function () {}; },
+      onPause: function () { return function () {}; },
+      onResume: function () { return function () {}; }
+    }
+  };
+  window.ytgamehelper = { myConsoleLog: function () {} };
+}
+
+window.__VFS = window.__VFS || {};
+</script>
+<script src="data1.js"></script>
+<script src="data2.js"></script>
+<script>
+(function(){
+  var F=window.__VFS, cache={};
+  function key(u){
+    if(u==null) return null; u=String(u);
+    if(/^(blob|data|javascript):/i.test(u)) return null;
+    var p; try{ p=new URL(u,location.href).pathname; p=decodeURIComponent(p);}catch(e){return null}
+    var parts=p.split('/').filter(Boolean);
+    for(var i=0;i<parts.length;i++){var k=parts.slice(i).join('/'); if(F[k]) return k;}
+    return null;
+  }
+  function blobURL(k){
+    if(cache[k]) return cache[k];
+    var b=atob(F[k][1]), n=b.length, a=new Uint8Array(n);
+    for(var i=0;i<n;i++) a[i]=b.charCodeAt(i);
+    return cache[k]=URL.createObjectURL(new Blob([a],{type:F[k][0]}));
+  }
+  function map(u){var k=key(u); return k?blobURL(k):u;}
+  var xo=XMLHttpRequest.prototype.open;
+  XMLHttpRequest.prototype.open=function(m,u){var a=Array.prototype.slice.call(arguments);a[1]=map(u);return xo.apply(this,a);};
+  var of=window.fetch;
+  window.fetch=function(i,o){ if(typeof i==='string'||i instanceof URL) i=map(i); else if(i&&i.url){var k=key(i.url); if(k) i=blobURL(k);} return of.call(this,i,o); };
+  function patchSrc(proto){
+    var d=Object.getOwnPropertyDescriptor(proto,'src'); if(!d||!d.set) return;
+    Object.defineProperty(proto,'src',{get:d.get,set:function(v){d.set.call(this,map(v));},configurable:true,enumerable:d.enumerable});
+    var sa=proto.setAttribute;
+  }
+  patchSrc(HTMLImageElement.prototype); patchSrc(HTMLScriptElement.prototype); patchSrc(HTMLMediaElement.prototype);
+  var sa=Element.prototype.setAttribute;
+  Element.prototype.setAttribute=function(n,v){ if(n==='src'&&/^(IMG|SCRIPT|AUDIO|VIDEO|SOURCE)$/.test(this.tagName)) v=map(v); return sa.call(this,n,v); };
+  var ct=Document.prototype.createTextNode;
+  Document.prototype.createTextNode=function(t){ if(typeof t==='string'&&t.indexOf('@font-face')>-1) t=t.replace(/url\(([^)]+)\)/g,function(m,u){return 'url('+map(u.replace(/^["']|["']$/g,''))+')';}); return ct.call(this,t); };
+})();
+</script>
+<script>
+(function(){
+  function start(){
+    var F = window.__VFS['game.js'];
+    if(!F){ document.body.textContent='Missing data files (data1.js / data2.js must sit next to index.html).'; return; }
+    var b=atob(F[1]), a=new Uint8Array(b.length);
+    for(var i=0;i<b.length;i++) a[i]=b.charCodeAt(i);
+    var s=document.createElement('script');
+    s.src=URL.createObjectURL(new Blob([a],{type:'application/javascript'}));
+    s.onload=function(){ window.runGame(); };
+    document.head.appendChild(s);
+  }
+  if(document.readyState==='complete') start(); else window.addEventListener('load', start);
+})();
+</script>
+</head>
+<body>
+<div id="game"></div>
+</body>
+</html>
