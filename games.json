@@ -33,6 +33,10 @@ hi234
     "file": "games/drivemad.html"
   },
   {
+    "name": "Bouncemasters",
+    "file": "games/bouncemasters/index.html"
+  },
+  {
     "name": "Crossyroad",
     "file": "games/crossyroad.html"
   },
