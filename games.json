@@ -9,6 +9,10 @@ hi234
     "file": "games/html-loader-drive.html"
   },
   {
+    "name": "Single File",
+    "file": "games/singlefile.html"
+  },
+  {
     "name": "Brawl Stars Sim",
     "file": "games/brawl-3d/index.html"
   },
