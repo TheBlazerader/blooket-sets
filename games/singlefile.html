@@ -188,6 +188,141 @@
 })();
 </script>
 
+<style>
+    .ugs-switch { position: relative; display: inline-block; width: 42px; height: 24px; flex: none; }
+    .ugs-switch input { opacity: 0; width: 0; height: 0; position: absolute; }
+    .ugs-slider { position: absolute; inset: 0; background: rgba(255,255,255,0.25); border-radius: 24px; transition: background 0.2s; }
+    .ugs-slider::before { content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: transform 0.2s; }
+    .ugs-switch input:checked + .ugs-slider { background: rgb(89, 134, 218); }
+    .ugs-switch input:checked + .ugs-slider::before { transform: translateX(18px); }
+    .ugs-switch input:focus-visible + .ugs-slider { outline: 2px solid #79aadb; outline-offset: 2px; }
+</style>
+<script>
+/* ===== "Replace page" toggle =====
+   When ON, anything the page opens in a new window/tab (window.open) is loaded into THIS page instead,
+   by rewriting the current document (document.open/write/close). No iframes are used.
+   - window.open('about:blank') -> returns a stand-in window whose document.write/close fill this page
+   - window.open(url)           -> the URL is fetched and its HTML replaces this page (a <base> tag keeps
+                                   relative paths working); non-HTML URLs are navigated to instead
+   Refresh the page to return to the file list. */
+(function () {
+  'use strict';
+
+  var KEY = 'ugsReplacePage';
+  var enabled = false;
+  try { enabled = localStorage.getItem(KEY) === '1'; } catch (e) {}
+
+  var realOpen = window.open;
+  function noop() {}
+
+  function injectBase(html, base) {
+    if (!base) return html;
+    var tag = '<base href="' + base.replace(/"/g, '&quot;') + '">';
+    if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, function (m) { return m + tag; });
+    if (/<html[^>]*>/i.test(html)) return html.replace(/<html[^>]*>/i, function (m) { return m + '<head>' + tag + '</head>'; });
+    return tag + html;
+  }
+
+  function replacePage(html, base) {
+    html = injectBase(String(html), base);
+    document.open();
+    document.write(html);
+    document.close();
+  }
+
+  function openUrl(url) {
+    var abs;
+    try { abs = new URL(String(url), location.href).href; } catch (e) { abs = String(url); }
+    var special = /^(blob|data):/i.test(abs);
+    return fetch(abs).then(function (r) {
+      var ct = (r.headers.get('content-type') || '').toLowerCase();
+      var looksHtml = /html/.test(ct) || /\.html?(?:[?#]|$)/i.test(abs) || (special && !ct);
+      if (!r.ok || !looksHtml) { location.assign(abs); return; }
+      return r.text().then(function (t) {
+        replacePage(t, special ? null : abs.split(/[?#]/)[0].replace(/[^\/]*$/, ''));
+      });
+    }).catch(function (err) {
+      console.warn('[replace-page] fetch failed, navigating instead:', err);
+      location.assign(abs);
+    });
+  }
+
+  // Stand-in for the window that window.open() would normally return
+  function makeVirtualWindow() {
+    var buf = [], timer = null, done = false;
+
+    function commit() {
+      clearTimeout(timer);
+      if (done || !buf.length) return;
+      done = true;
+      var html = buf.join('');
+      buf = [];
+      replacePage(html);
+    }
+    function schedule() { clearTimeout(timer); timer = setTimeout(commit, 300); } // in case close() is never called
+
+    var doc = {
+      open: function () { buf = []; done = false; return doc; },
+      write: function () { for (var i = 0; i < arguments.length; i++) buf.push(String(arguments[i])); schedule(); },
+      writeln: function () { for (var i = 0; i < arguments.length; i++) buf.push(String(arguments[i])); buf.push('\n'); schedule(); },
+      close: commit,
+      title: '',
+      createElement: function (t) { return document.createElement(t); }
+    };
+    doc.documentElement = {
+      style: {},
+      get innerHTML() { return ''; }, set innerHTML(v) { replacePage(v); },
+      get outerHTML() { return ''; }, set outerHTML(v) { replacePage(v); },
+      appendChild: noop
+    };
+    doc.body = {
+      style: {},
+      get innerHTML() { return ''; }, set innerHTML(v) { replacePage(v); },
+      appendChild: noop, append: noop
+    };
+    doc.head = { appendChild: noop, append: noop };
+
+    var loc = {
+      get href() { return 'about:blank'; }, set href(v) { openUrl(v); },
+      assign: function (v) { openUrl(v); },
+      replace: function (v) { openUrl(v); },
+      toString: function () { return 'about:blank'; }
+    };
+
+    var vw = {
+      document: doc,
+      closed: false,
+      focus: noop, blur: noop, close: noop, stop: noop,
+      addEventListener: noop, removeEventListener: noop, postMessage: noop,
+      setTimeout: function () { return window.setTimeout.apply(window, arguments); },
+      setInterval: function () { return window.setInterval.apply(window, arguments); }
+    };
+    Object.defineProperty(vw, 'location', { get: function () { return loc; }, set: function (v) { openUrl(v); } });
+    return vw;
+  }
+
+  window.open = function (url) {
+    if (!enabled) return realOpen.apply(window, arguments);
+    if (url == null || url === '' || /^\s*about:blank\s*$/i.test(String(url))) return makeVirtualWindow();
+    var vw = makeVirtualWindow();
+    openUrl(url);
+    return vw;
+  };
+
+  function wire() {
+    var cb = document.getElementById('replaceToggle');
+    if (!cb) return;
+    cb.checked = enabled;
+    cb.addEventListener('change', function () {
+      enabled = cb.checked;
+      try { localStorage.setItem(KEY, enabled ? '1' : '0'); } catch (e) {}
+    });
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', wire);
+  else wire();
+})();
+</script>
+
     <title>UGS Files</title>
     <style>
         body {
@@ -372,7 +507,13 @@
         https://discord.gg/rmVsAqkpkA
     </a>
     <h2 style="color: white; text-align: center; margin-bottom: 30px; text-shadow: 2px 2px 4px rgba(0,0,0,0.3); font-weight: normal; font-size: 18px;">
+        <span style="display:flex; align-items:center; justify-content:center; gap:14px; flex-wrap:wrap;">
         <input type="text" placeholder="Search..." id="searchInput" style="padding: 13px; width: 100%; max-width: 420px; border-radius: 8px; border: none; box-shadow: 0 2px 4px rgba(7, 105, 218, 0.1);">
+        <label id="replaceToggleLabel" title="Open files in this page instead of a new about:blank tab" style="display:inline-flex; align-items:center; gap:8px; font-size:14px; cursor:pointer; user-select:none; white-space:nowrap; color:white;">
+            <span class="ugs-switch"><input type="checkbox" id="replaceToggle"><span class="ugs-slider"></span></span>
+            Replace page
+        </label>
+        </span>
         <script type="text/ugs-deferred" src="https://cdn.jsdelivr.net/gh/bubbls/ugs-singlefile@main/searchbut.js"></script>
     <button id="lolbutton" onclick="const script = document.createElement('script');script.src = 'https://cdn.jsdelivr.net/gh/bubbls/ugs-singlefile@latest/games.js';document.body.appendChild(script);">Click to load if it isnt loading</button>
     </h2>
