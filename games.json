@@ -21,6 +21,10 @@ hi234
     "file": "games/retrobowl.html"
   },
   {
+    "name": "Stealthmaster",
+    "file": "games/stealth-master/index.html"
+  },
+  {
     "name": "Cookie Clicker",
     "file": "games/cookieclicker.html"
   },
